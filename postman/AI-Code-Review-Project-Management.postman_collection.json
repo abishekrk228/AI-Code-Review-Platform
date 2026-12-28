@@ -1,0 +1,740 @@
+{
+  "info": {
+    "_postman_id": "a7d1e8c4-9b2f-4c6a-8e3d-1f5b2a9c4e10",
+    "name": "AI Code Review Platform - Project Management",
+    "description": "Manual API testing collection for Module 2 (Project Management) of the AI-Powered Code Review Platform. Uses collection-level Bearer JWT authentication via {{jwt_token}} and dynamic {{project_id}} extracted after Create Project.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{jwt_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "1. Auth",
+      "item": [
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "",
+                  "pm.test('Response contains JWT token and user details', function () {",
+                  "    pm.expect(body).to.have.property('token').that.is.a('string').and.is.not.empty;",
+                  "    pm.expect(body.tokenType).to.eql('Bearer');",
+                  "    pm.expect(body).to.have.property('expiresIn').that.is.a('number');",
+                  "    pm.expect(body).to.have.property('user').that.is.an('object');",
+                  "    pm.expect(body.user).to.not.have.property('password');",
+                  "});",
+                  "",
+                  "if (body.token) {",
+                  "    pm.environment.set('jwt_token', body.token);",
+                  "    console.log('Saved jwt_token to environment.');",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{user_email}}\",\n  \"password\": \"{{user_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Authenticates using {{user_email}} and {{user_password}} from your active Postman environment and automatically stores response.token in {{jwt_token}}."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "2. Projects",
+      "item": [
+        {
+          "name": "Create Project",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "const project = pm.response.json();",
+                  "",
+                  "pm.test('Project response has expected fields and no sensitive user data', function () {",
+                  "    pm.expect(project).to.have.property('id').that.is.a('number');",
+                  "    pm.expect(project).to.have.property('name', 'AI Code Review Demo');",
+                  "    pm.expect(project).to.have.property('description');",
+                  "    pm.expect(project).to.have.property('language', 'Java');",
+                  "    pm.expect(project).to.have.property('framework', 'Spring Boot');",
+                  "    pm.expect(project).to.have.property('projectType', 'Web');",
+                  "    pm.expect(project).to.have.property('createdAt');",
+                  "    pm.expect(project).to.have.property('updatedAt');",
+                  "    pm.expect(project).to.not.have.property('user');",
+                  "    pm.expect(project).to.not.have.property('password');",
+                  "});",
+                  "",
+                  "if (project.id !== undefined && project.id !== null) {",
+                  "    pm.environment.set('project_id', String(project.id));",
+                  "    console.log('Saved project_id:', project.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"AI Code Review Demo\",\n  \"description\": \"Sample Java Spring Boot project for Postman testing\",\n  \"language\": \"Java\",\n  \"framework\": \"Spring Boot\",\n  \"projectType\": \"Web\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/projects",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "projects"
+              ]
+            },
+            "description": "Creates a new project owned by the authenticated user and saves the returned id into {{project_id}}."
+          },
+          "response": []
+        },
+        {
+          "name": "Get All Projects",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const projects = pm.response.json();",
+                  "",
+                  "pm.test('Response is an array of project objects', function () {",
+                  "    pm.expect(projects).to.be.an('array');",
+                  "    if (projects.length > 0) {",
+                  "        pm.expect(projects[0]).to.have.all.keys('id', 'name', 'description', 'language', 'framework', 'projectType', 'createdAt', 'updatedAt');",
+                  "    }",
+                  "});",
+                  "",
+                  "const savedId = pm.environment.get('project_id');",
+                  "if (savedId) {",
+                  "    pm.test('Created project is included in list', function () {",
+                  "        const found = projects.some(p => String(p.id) === String(savedId));",
+                  "        pm.expect(found).to.be.true;",
+                  "    });",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/projects",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "projects"
+              ]
+            },
+            "description": "Returns all projects belonging to the authenticated user."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Project By ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const project = pm.response.json();",
+                  "const savedId = pm.environment.get('project_id');",
+                  "",
+                  "pm.test('Returned project matches requested project_id', function () {",
+                  "    pm.expect(String(project.id)).to.eql(String(savedId));",
+                  "    pm.expect(project).to.have.all.keys('id', 'name', 'description', 'language', 'framework', 'projectType', 'createdAt', 'updatedAt');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/projects/{{project_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "projects",
+                "{{project_id}}"
+              ]
+            },
+            "description": "Fetches a single project owned by the authenticated user using {{project_id}}."
+          },
+          "response": []
+        },
+        {
+          "name": "Search Projects",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const projects = pm.response.json();",
+                  "",
+                  "pm.test('Search returns an array of matching projects', function () {",
+                  "    pm.expect(projects).to.be.an('array');",
+                  "    projects.forEach(p => {",
+                  "        pm.expect(p.name.toLowerCase()).to.include('review');",
+                  "    });",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/projects/search?name=review",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "projects",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "name",
+                  "value": "review"
+                }
+              ]
+            },
+            "description": "Case-insensitive partial-match search on project name scoped to the authenticated user."
+          },
+          "response": []
+        },
+        {
+          "name": "Filter by Language",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const projects = pm.response.json();",
+                  "",
+                  "pm.test('All returned projects match language filter', function () {",
+                  "    pm.expect(projects).to.be.an('array');",
+                  "    projects.forEach(p => {",
+                  "        pm.expect(p.language.toLowerCase()).to.eql('java');",
+                  "    });",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/projects/filter?language=Java",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "projects",
+                "filter"
+              ],
+              "query": [
+                {
+                  "key": "language",
+                  "value": "Java"
+                }
+              ]
+            },
+            "description": "Filters the authenticated user's projects by programming language only."
+          },
+          "response": []
+        },
+        {
+          "name": "Filter by Project Type",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const projects = pm.response.json();",
+                  "",
+                  "pm.test('All returned projects match projectType filter', function () {",
+                  "    pm.expect(projects).to.be.an('array');",
+                  "    projects.forEach(p => {",
+                  "        pm.expect(p.projectType.toLowerCase()).to.eql('web');",
+                  "    });",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/projects/filter?projectType=Web",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "projects",
+                "filter"
+              ],
+              "query": [
+                {
+                  "key": "projectType",
+                  "value": "Web"
+                }
+              ]
+            },
+            "description": "Filters the authenticated user's projects by project type only."
+          },
+          "response": []
+        },
+        {
+          "name": "Filter by Language and Project Type",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const projects = pm.response.json();",
+                  "",
+                  "pm.test('All returned projects match both language and projectType filters', function () {",
+                  "    pm.expect(projects).to.be.an('array');",
+                  "    projects.forEach(p => {",
+                  "        pm.expect(p.language.toLowerCase()).to.eql('java');",
+                  "        pm.expect(p.projectType.toLowerCase()).to.eql('web');",
+                  "    });",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/projects/filter?language=Java&projectType=Web",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "projects",
+                "filter"
+              ],
+              "query": [
+                {
+                  "key": "language",
+                  "value": "Java"
+                },
+                {
+                  "key": "projectType",
+                  "value": "Web"
+                }
+              ]
+            },
+            "description": "Filters the authenticated user's projects by both programming language and project type."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Project",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const project = pm.response.json();",
+                  "const savedId = pm.environment.get('project_id');",
+                  "",
+                  "pm.test('Project fields were updated while keeping the same ID', function () {",
+                  "    pm.expect(String(project.id)).to.eql(String(savedId));",
+                  "    pm.expect(project.name).to.eql('AI Code Review Demo v2');",
+                  "    pm.expect(project.description).to.eql('Updated project description via Postman');",
+                  "    pm.expect(project.framework).to.eql('Spring Boot 4');",
+                  "    pm.expect(project.projectType).to.eql('Backend');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"AI Code Review Demo v2\",\n  \"description\": \"Updated project description via Postman\",\n  \"language\": \"Java\",\n  \"framework\": \"Spring Boot 4\",\n  \"projectType\": \"Backend\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/projects/{{project_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "projects",
+                "{{project_id}}"
+              ]
+            },
+            "description": "Updates editable fields of the project identified by {{project_id}}. Ownership and createdAt remain unchanged."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Project",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 204 No Content', function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/projects/{{project_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "projects",
+                "{{project_id}}"
+              ]
+            },
+            "description": "Deletes the project identified by {{project_id}} if owned by the authenticated user. Run this after testing Get/Search/Filter/Update."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "3. Validation & Security Tests",
+      "item": [
+        {
+          "name": "Validation - Create Project with Empty Name",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "const err = pm.response.json();",
+                  "",
+                  "pm.test('Validation error reports name field error', function () {",
+                  "    pm.expect(err.status).to.eql(400);",
+                  "    pm.expect(err).to.have.property('fieldErrors');",
+                  "    pm.expect(err.fieldErrors).to.have.property('name');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"   \",\n  \"description\": \"Should fail validation\",\n  \"language\": \"Java\",\n  \"framework\": \"Spring Boot\",\n  \"projectType\": \"Web\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/projects",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "projects"
+              ]
+            },
+            "description": "Verifies Jakarta Bean Validation rejects blank project names with HTTP 400 and fieldErrors.name."
+          },
+          "response": []
+        },
+        {
+          "name": "Security - Access Without JWT",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 401 Unauthorized', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "",
+                  "const err = pm.response.json();",
+                  "",
+                  "pm.test('Error response reports 401 Unauthorized', function () {",
+                  "    pm.expect(err.status).to.eql(401);",
+                  "    pm.expect(err.error).to.eql('Unauthorized');",
+                  "    pm.expect(err.path).to.eql('/api/projects');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/projects",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "projects"
+              ]
+            },
+            "description": "Overrides collection auth to send no JWT token. Expects HTTP 401 Unauthorized."
+          },
+          "response": []
+        },
+        {
+          "name": "Security - Access With Invalid JWT",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 401 Unauthorized', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "",
+                  "const err = pm.response.json();",
+                  "",
+                  "pm.test('Error response reports 401 Unauthorized', function () {",
+                  "    pm.expect(err.status).to.eql(401);",
+                  "    pm.expect(err.error).to.eql('Unauthorized');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "invalid.jwt.token",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/projects",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "projects"
+              ]
+            },
+            "description": "Sends a malformed/invalid Bearer token. Expects HTTP 401 Unauthorized."
+          },
+          "response": []
+        },
+        {
+          "name": "Security - Access Another User's Project",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 404 Not Found', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "",
+                  "const err = pm.response.json();",
+                  "",
+                  "pm.test('Error response hides cross-user project existence', function () {",
+                  "    pm.expect(err.status).to.eql(404);",
+                  "    pm.expect(err.message).to.eql('Project not found.');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{second_user_jwt_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/projects/{{project_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "projects",
+                "{{project_id}}"
+              ]
+            },
+            "description": "Optional cross-user isolation check. Requires a second test account's JWT in {{second_user_jwt_token}} and an existing {{project_id}} owned by the first user (run before Delete Project). Expects HTTP 404 Not Found."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
