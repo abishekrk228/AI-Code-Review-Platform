@@ -5,6 +5,8 @@ import { ProtectedRoute } from './components/ProtectedRoute';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AuthPage } from './pages/AuthPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { GitHubCallbackPage } from './pages/GitHubCallbackPage';
+import { GitHubIntegrationPage } from './pages/GitHubIntegrationPage';
 import { ProjectDetailsPage } from './pages/ProjectDetailsPage';
 import { ProjectsPage } from './pages/ProjectsPage';
 import type { AuthMode } from './types/auth';
@@ -48,6 +50,8 @@ export default function App() {
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/projects" element={<ProjectsPage />} />
             <Route path="/projects/:id" element={<ProjectDetailsPage />} />
+            <Route path="/integrations/github" element={<GitHubIntegrationPage />} />
+            <Route path="/github/callback" element={<GitHubCallbackPage />} />
           </Route>
 
           <Route path="/" element={<Navigate to="/dashboard" replace />} />

@@ -2,6 +2,7 @@ import {
   Activity,
   Code2,
   FolderKanban,
+  GitBranch,
   LayoutDashboard,
   Loader2,
   LogOut,
@@ -105,6 +106,15 @@ export function AppLayout() {
           >
             <FolderKanban size={18} aria-hidden="true" />
             <span>Projects</span>
+          </NavLink>
+
+          <NavLink
+            to="/integrations/github"
+            className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
+            onClick={() => setSidebarOpen(false)}
+          >
+            <GitBranch size={18} aria-hidden="true" />
+            <span>GitHub</span>
           </NavLink>
         </nav>
 

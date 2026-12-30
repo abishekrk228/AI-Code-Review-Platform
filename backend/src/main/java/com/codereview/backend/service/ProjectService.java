@@ -4,6 +4,7 @@ import com.codereview.backend.dto.ProjectRequest;
 import com.codereview.backend.dto.ProjectResponse;
 import com.codereview.backend.entity.Project;
 import com.codereview.backend.entity.User;
+import com.codereview.backend.repository.ProjectGitHubRepositoryRepository;
 import com.codereview.backend.repository.ProjectRepository;
 import com.codereview.backend.repository.UserRepository;
 import org.springframework.http.HttpStatus;
@@ -22,10 +23,16 @@ import java.util.List;
 public class ProjectService {
 
     private final ProjectRepository projectRepository;
+    private final ProjectGitHubRepositoryRepository projectGitHubRepositoryRepository;
     private final UserRepository userRepository;
 
-    public ProjectService(ProjectRepository projectRepository, UserRepository userRepository) {
+    public ProjectService(
+        ProjectRepository projectRepository,
+        ProjectGitHubRepositoryRepository projectGitHubRepositoryRepository,
+        UserRepository userRepository
+    ) {
         this.projectRepository = projectRepository;
+        this.projectGitHubRepositoryRepository = projectGitHubRepositoryRepository;
         this.userRepository = userRepository;
     }
 
@@ -69,6 +76,11 @@ public class ProjectService {
     public void deleteProject(Long projectId) {
         User currentUser = getAuthenticatedUser();
         Project project = findOwnedProject(projectId, currentUser.getId());
+        projectGitHubRepositoryRepository.deleteByProjectIdAndProjectUserId(
+            project.getId(),
+            currentUser.getId()
+        );
+        projectGitHubRepositoryRepository.flush();
         projectRepository.delete(project);
     }
 

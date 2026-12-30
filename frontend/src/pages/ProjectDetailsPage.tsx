@@ -2,20 +2,31 @@ import {
   ArrowLeft,
   Calendar,
   Clock,
+  ExternalLink,
   FolderSearch,
+  GitBranch,
+  Globe,
   Hash,
   Layers,
+  Link2,
   Loader2,
+  Lock,
   Pencil,
+  RefreshCw,
   Tag,
   Trash2,
+  Unlink,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { DeleteProjectModal } from '../components/DeleteProjectModal';
+import { LinkRepositoryModal } from '../components/LinkRepositoryModal';
 import { NotificationBanner } from '../components/NotificationBanner';
 import { ProjectFormModal } from '../components/ProjectFormModal';
+import { UnlinkRepositoryModal } from '../components/UnlinkRepositoryModal';
+import { githubService } from '../services/githubService';
 import { extractApiError, projectService } from '../services/projectService';
+import type { LinkedRepositoryResponse } from '../types/github';
 import type { Project } from '../types/project';
 import { formatProjectDate, getLanguageColor } from '../utils/projectValidation';
 
@@ -36,6 +47,30 @@ export function ProjectDetailsPage() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
+  const [linkedRepo, setLinkedRepo] = useState<LinkedRepositoryResponse | null>(null);
+  const [isLoadingRepo, setIsLoadingRepo] = useState(false);
+  const [repoError, setRepoError] = useState<string | null>(null);
+  const [isLinkModalOpen, setIsLinkModalOpen] = useState(false);
+  const [isUnlinkModalOpen, setIsUnlinkModalOpen] = useState(false);
+
+  const fetchLinkedRepo = useCallback(async (projectId: number) => {
+    setIsLoadingRepo(true);
+    setRepoError(null);
+    try {
+      const data = await githubService.getLinkedRepository(projectId);
+      setLinkedRepo(data);
+    } catch (error) {
+      const parsed = extractApiError(error);
+      if (parsed.status === 404) {
+        setLinkedRepo(null);
+      } else {
+        setRepoError(parsed.message);
+      }
+    } finally {
+      setIsLoadingRepo(false);
+    }
+  }, []);
+
   const fetchProject = useCallback(async () => {
     if (numericId === null || !Number.isSafeInteger(numericId) || numericId <= 0) {
       setIsLoading(false);
@@ -51,6 +86,7 @@ export function ProjectDetailsPage() {
     try {
       const data = await projectService.getProjectById(numericId);
       setProject(data);
+      void fetchLinkedRepo(data.id);
     } catch (error) {
       const parsed = extractApiError(error);
       setIsNotFound(parsed.status === 404);
@@ -62,7 +98,7 @@ export function ProjectDetailsPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [numericId]);
+  }, [numericId, fetchLinkedRepo]);
 
   useEffect(() => {
     void fetchProject();
@@ -251,12 +287,166 @@ export function ProjectDetailsPage() {
             </div>
           </section>
 
+          <section className="linked-repo-card" aria-label="Linked GitHub repository">
+            <div className="linked-repo-header">
+              <div>
+                <h2 className="section-heading">GitHub Repository</h2>
+                <p className="section-subheading">
+                  Connect a repository from your GitHub App installation to this project.
+                </p>
+              </div>
+
+              {linkedRepo && !isLoadingRepo && (
+                <div className="linked-repo-actions">
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => setIsLinkModalOpen(true)}
+                  >
+                    <Link2 size={14} aria-hidden="true" />
+                    <span>Change Repository</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-danger-outline btn-sm"
+                    onClick={() => setIsUnlinkModalOpen(true)}
+                  >
+                    <Unlink size={14} aria-hidden="true" />
+                    <span>Unlink</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {isLoadingRepo ? (
+              <div className="state-card state-card-compact" role="status">
+                <Loader2 className="spinner state-spinner" size={18} aria-hidden="true" />
+                <span>Checking linked GitHub repository...</span>
+              </div>
+            ) : repoError ? (
+              <div className="state-card state-card-compact state-error" role="alert">
+                <span>{repoError}</span>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => void fetchLinkedRepo(project.id)}
+                >
+                  <RefreshCw size={14} aria-hidden="true" />
+                  <span>Try Again</span>
+                </button>
+              </div>
+            ) : !linkedRepo ? (
+              <div className="linked-repo-empty">
+                <div>
+                  <p className="linked-repo-empty-title">No GitHub repository linked</p>
+                  <p className="linked-repo-empty-desc">
+                    Link a repository to enable future automated pull request reviews.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => setIsLinkModalOpen(true)}
+                >
+                  <Link2 size={16} aria-hidden="true" />
+                  <span>Link Repository</span>
+                </button>
+              </div>
+            ) : (
+              <div className="linked-repo-body">
+                <div className="linked-repo-main">
+                  <div className="repo-select-title-row">
+                    <strong className="linked-repo-name">{linkedRepo.repoFullName}</strong>
+                    <span className="meta-chip">
+                      {linkedRepo.isPrivate ? (
+                        <>
+                          <Lock size={11} aria-hidden="true" /> Private
+                        </>
+                      ) : (
+                        <>
+                          <Globe size={11} aria-hidden="true" /> Public
+                        </>
+                      )}
+                    </span>
+                  </div>
+
+                  <p className={`linked-repo-desc ${!linkedRepo.description ? 'is-empty' : ''}`}>
+                    {linkedRepo.description || 'No description provided on GitHub.'}
+                  </p>
+
+                  <div className="repo-select-meta">
+                    {linkedRepo.language && (
+                      <span className="meta-chip">
+                        <span
+                          className="lang-dot"
+                          style={{ backgroundColor: getLanguageColor(linkedRepo.language) }}
+                          aria-hidden="true"
+                        />
+                        {linkedRepo.language}
+                      </span>
+                    )}
+                    {linkedRepo.defaultBranch && (
+                      <span className="meta-chip">
+                        <GitBranch size={11} aria-hidden="true" />
+                        {linkedRepo.defaultBranch}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <a
+                  href={linkedRepo.htmlUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-secondary btn-sm"
+                >
+                  <span>Open on GitHub</span>
+                  <ExternalLink size={13} aria-hidden="true" />
+                </a>
+              </div>
+            )}
+          </section>
+
           <ProjectFormModal
             isOpen={isEditOpen}
             mode="edit"
             project={project}
             onClose={() => setIsEditOpen(false)}
             onSuccess={handleEditSuccess}
+          />
+
+          <LinkRepositoryModal
+            isOpen={isLinkModalOpen}
+            projectId={project.id}
+            currentGithubRepoId={linkedRepo?.githubRepoId ?? null}
+            onClose={() => setIsLinkModalOpen(false)}
+            onLinked={(linked) => {
+              const wasReplace = linkedRepo !== null;
+              setLinkedRepo(linked);
+              setIsLinkModalOpen(false);
+              setNotice({
+                type: 'success',
+                message: wasReplace
+                  ? `Linked repository updated to "${linked.repoFullName}".`
+                  : `Linked repository "${linked.repoFullName}" to this project.`,
+              });
+            }}
+          />
+
+          <UnlinkRepositoryModal
+            isOpen={isUnlinkModalOpen}
+            projectId={project.id}
+            repoFullName={linkedRepo?.repoFullName ?? ''}
+            onClose={() => setIsUnlinkModalOpen(false)}
+            onUnlinked={() => {
+              const unlinkedName = linkedRepo?.repoFullName ?? 'Repository';
+              setLinkedRepo(null);
+              setIsUnlinkModalOpen(false);
+              setNotice({
+                type: 'success',
+                message: `Unlinked "${unlinkedName}" from this project.`,
+              });
+            }}
           />
 
           <DeleteProjectModal

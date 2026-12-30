@@ -1,5 +1,13 @@
 package com.codereview.backend;
 
+import com.codereview.backend.entity.GitHubInstallation;
+import com.codereview.backend.entity.Project;
+import com.codereview.backend.entity.ProjectGitHubRepository;
+import com.codereview.backend.entity.User;
+import com.codereview.backend.repository.GitHubInstallationRepository;
+import com.codereview.backend.repository.ProjectGitHubRepositoryRepository;
+import com.codereview.backend.repository.ProjectRepository;
+import com.codereview.backend.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,6 +22,7 @@ import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -36,6 +45,18 @@ class ProjectControllerTests {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private ProjectRepository projectRepository;
+
+    @Autowired
+    private GitHubInstallationRepository installationRepository;
+
+    @Autowired
+    private ProjectGitHubRepositoryRepository projectGitHubRepositoryRepository;
 
     private MockMvc mockMvc;
 
@@ -304,5 +325,63 @@ class ProjectControllerTests {
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.status").value(400));
+    }
+
+    @Test
+    void deletingProjectWithLinkedRepositoryRemovesLinkAndPreservesInstallation() throws Exception {
+        String tokenA = registerAndLogin("proj_user_a", USER_A_EMAIL);
+        String tokenB = registerAndLogin("proj_user_b", USER_B_EMAIL);
+
+        long projectId = createProject(
+            tokenA,
+            "Linked Project",
+            "Has a linked GitHub repository",
+            "Java",
+            "Spring Boot",
+            "Web"
+        );
+
+        User owner = userRepository.findByEmail(USER_A_EMAIL).orElseThrow();
+        Project project = projectRepository.findByIdAndUserId(projectId, owner.getId()).orElseThrow();
+
+        GitHubInstallation installation = new GitHubInstallation();
+        installation.setInstallationId(612345L);
+        installation.setUser(owner);
+        installation.setAccountLogin("owner-gh");
+        installation.setAccountType("User");
+        installation.setRepositorySelection("selected");
+        installation = installationRepository.saveAndFlush(installation);
+
+        ProjectGitHubRepository link = new ProjectGitHubRepository();
+        link.setProject(project);
+        link.setInstallation(installation);
+        link.setGithubRepoId(712345L);
+        link.setRepoName("linked-repo");
+        link.setRepoFullName("owner-gh/linked-repo");
+        link.setDefaultBranch("main");
+        link.setPrivate(true);
+        link.setHtmlUrl("https://github.com/owner-gh/linked-repo");
+        link.setLanguage("Java");
+        projectGitHubRepositoryRepository.saveAndFlush(link);
+
+        // Another user cannot delete the project or its linked repository
+        mockMvc.perform(delete("/api/projects/{id}", projectId)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenB))
+            .andExpect(status().isNotFound());
+
+        assertThat(projectRepository.findByIdAndUserId(projectId, owner.getId())).isPresent();
+        assertThat(projectGitHubRepositoryRepository.findByProjectIdAndProjectUserId(projectId, owner.getId()))
+            .isPresent();
+
+        // Owner deletes project -> 204, link removed, installation preserved
+        mockMvc.perform(delete("/api/projects/{id}", projectId)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenA))
+            .andExpect(status().isNoContent());
+
+        assertThat(projectRepository.findByIdAndUserId(projectId, owner.getId())).isEmpty();
+        assertThat(projectGitHubRepositoryRepository.findByProjectIdAndProjectUserId(projectId, owner.getId()))
+            .isEmpty();
+        assertThat(installationRepository.findByInstallationIdAndUserId(612345L, owner.getId()))
+            .isPresent();
     }
 }
